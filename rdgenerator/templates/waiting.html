@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title id="pageTitle">正在构建</title>
+    <title id="pageTitle">正在生成构建</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
@@ -162,20 +162,20 @@
         <div class="progress-bar">
             <div id="progressBarFill" class="progress-bar-fill"></div>
         </div>
-        <p class="status-text">这可能需要 30-45 分钟。您可以保持本页面打开，或稍后再回来查看。</p>
+        <p class="status-text">此过程可能需要 30 至 45 分钟。您可以保持页面打开，也可以稍后再回来查看。</p>
         <p class="status-text">状态：<span id="statusText">{{status}}</span></p>
 
         <div class="log-container">
-            <p style="margin: 0 0 8px 0; color: #888;">技术视图</p>
+            <p style="margin: 0 0 8px 0; color: #888;">技术信息</p>
             <a href="{{ log_url }}" target="_blank" class="log-link">
-                查看 GitHub Action 日志
+                查看 GitHub Actions 日志
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             </a>
         </div>
     </div>
 
     <div id="macosNote" class="macos-note">
-        macOS 用户提示：生成可执行文件可能需要额外步骤或权限。
+        macOS 用户请注意：生成可执行文件可能需要额外步骤或权限。
     </div>
 
     <script>
@@ -205,7 +205,7 @@
                 document.getElementById('pageTitle').textContent = '正在生成 Linux 构建';
                 platformLogos.linux.style.display = 'block';
             } else if (platform === 'android') {
-                document.getElementById('pageTitle').textContent = '正在生成安卓 构建';
+                document.getElementById('pageTitle').textContent = '正在生成 Android 构建';
                 platformLogos.android.style.display = 'block';
             }
         }
@@ -218,7 +218,7 @@
             const stages = [
                 '正在初始化构建流程',
                 '正在编译源代码',
-                '正在生成平台相关二进制文件',
+                '正在生成对应平台的可执行文件',
                 '正在打包应用',
                 '正在完成构建'
             ];
@@ -238,6 +238,21 @@
 
         // Call on page load
         updatePlatformUI();
+        const statusEl = document.getElementById('statusText');
+        const statusZh = {
+            'Starting generator...please wait': '正在启动生成器，请稍候',
+            'in_progress': '正在排队',
+            'success': '成功',
+            'failure': '失败',
+            'cancelled': '已取消',
+            'timed_out': '超时',
+            'skipped': '已跳过',
+            'action_required': '需要操作'
+        };
+        if (statusEl) {
+            const rawStatus = statusEl.textContent.trim();
+            statusEl.textContent = statusZh[rawStatus] || rawStatus;
+        }
         //simulateProgress();
 
         setTimeout(function() {

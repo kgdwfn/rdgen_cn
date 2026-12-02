@@ -1,27 +1,35 @@
+import logging
 import re
 
 from django import forms
 from PIL import Image
+
+logger = logging.getLogger(__name__)
 
 # App/company names are interpolated into single/double-quoted bash sed
 # scripts in every generator workflow: & \ | corrupt the substitution
 # silently, ' " $ ` break shell quoting, CR/LF break sed addressing.
 UNSAFE_NAME_CHARS = re.compile(r'[&\\|\'"$`\r\n]')
 
+# Theme colours are interpolated into 0xAARRGGBB Dart literals by the
+# workflow patch. Accept the same forms a user types in a colour picker, but
+# only ever forward a canonical #RRGGBB (blank means "stock RustDesk colour").
+HEX_COLOR_RE = re.compile(r'^#?[0-9A-Fa-f]{6}$')
+
 class GenerateForm(forms.Form):
     sh_secret_field = forms.CharField(required=False)
     #Platform
-    platform = forms.ChoiceField(choices=[('windows','Windows 64位'),('windows-x86','Windows 32位'),('linux','Linux'),('android','Android'),('macos','macOS')], initial='windows')
-    version = forms.ChoiceField(choices=[('master','每夜构建版'),('1.5.0','1.5.0'),('1.4.9','1.4.9'),('1.4.8','1.4.8'),('1.4.7','1.4.7'),('1.4.6','1.4.6'),('1.4.5','1.4.5'),('1.4.4','1.4.4'),('1.4.3','1.4.3'),('1.4.2','1.4.2'),('1.4.1','1.4.1'),('1.4.0','1.4.0')], initial='1.5.0')
-    help_text="'master' 为开发版（每夜构建），包含最新功能但稳定性较低"
+    platform = forms.ChoiceField(choices=[('windows','Windows 64 位'),('windows-x86','Windows 32 位'),('linux','Linux'),('android','Android'),('macos','macOS')], initial='windows')
+    version = forms.ChoiceField(choices=[('master','开发版（nightly）'),('1.5.3','1.5.3'),('1.5.1','1.5.1'),('1.5.0','1.5.0')], initial='1.5.3')
+    help_text="'master' 为开发版本（每夜构建），包含最新功能，但稳定性可能较差"
     delayFix = forms.BooleanField(initial=True, required=False)
 
     #General
-    exename = forms.CharField(label="EXE 文件名称", required=True)
+    exename = forms.CharField(label="EXE 文件名", required=True)
     appname = forms.CharField(label="自定义应用名称", required=False)
     direction = forms.ChoiceField(widget=forms.RadioSelect, choices=[
-        ('incoming', '仅接收'),
-        ('outgoing', '仅发起'),
+        ('incoming', '仅允许呼入'),
+        ('outgoing', '仅允许主动连接'),
         ('both', '双向')
     ], initial='both')
     installation = forms.ChoiceField(label="禁用安装", choices=[
@@ -32,21 +40,21 @@ class GenerateForm(forms.Form):
         ('settingsY', '否，启用设置'),
         ('settingsN', '是，禁用设置')
     ], initial='settingsY')
-    androidappid = forms.CharField(label="自定义安卓应用 ID（替换 'com.carriez.flutter_hbb'）", required=False)
+    androidappid = forms.CharField(label="自定义 Android 应用 ID（安装后的身份标识；留空则使用 com.carriez.flutter_hbb）", required=False)
 
     #Custom Server
     serverIP = forms.CharField(label="主机", required=False)
     serverPort = forms.CharField(label="端口", required=False)
     apiServer = forms.CharField(label="API 服务器", required=False)
     key = forms.CharField(label="密钥", required=False)
-    urlLink = forms.CharField(label="自定义链接地址", required=False)
-    downloadLink = forms.CharField(label="自定义新版本下载地址", required=False)
+    urlLink = forms.CharField(label="链接自定义地址", required=False)
+    downloadLink = forms.CharField(label="更新下载自定义地址", required=False)
     compname = forms.CharField(label="公司名称",required=False)
 
     #Visual
     iconfile = forms.FileField(label="自定义应用图标（.png 格式）", required=False, widget=forms.FileInput(attrs={'accept': 'image/png'}))
     logofile = forms.FileField(label="自定义应用 Logo（.png 格式）", required=False, widget=forms.FileInput(attrs={'accept': 'image/png'}))
-    privacyfile = forms.FileField(label="自定义隐私屏（.png 格式）", required=False, widget=forms.FileInput(attrs={'accept': 'image/png'}))
+    privacyfile = forms.FileField(label="自定义隐私画面（.png 格式）", required=False, widget=forms.FileInput(attrs={'accept': 'image/png'}))
     iconbase64 = forms.CharField(required=False)
     logobase64 = forms.CharField(required=False)
     privacybase64 = forms.CharField(required=False)
@@ -55,10 +63,37 @@ class GenerateForm(forms.Form):
         ('dark', '深色'),
         ('system', '跟随系统')
     ], initial='system')
-    themeDorO = forms.ChoiceField(choices=[('default', '默认'),('override', '强制')], initial='default')
+    themeDorO = forms.ChoiceField(choices=[('default', '默认'),('override', '覆盖')], initial='default')
+    # Blank = keep the stock RustDesk colour. The workflows apply these to the
+    # Flutter theme via .github/patches/themeColors.py.
+    themeColor = forms.CharField(
+        label="强调色", required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': '#0071FF（默认）', 'class': 'hex-color',
+            'spellcheck': 'false', 'autocomplete': 'off',
+        }))
+    themeSurfaceLight = forms.CharField(
+        label="浅色背景色", required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': '#EFEFF2（默认）', 'class': 'hex-color',
+            'spellcheck': 'false', 'autocomplete': 'off',
+        }))
+    themeSurfaceDark = forms.CharField(
+        label="深色背景色", required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': '#18191E（默认）', 'class': 'hex-color',
+            'spellcheck': 'false', 'autocomplete': 'off',
+        }))
+    themeMeColor = forms.CharField(
+        label="ID / \u201c我\u201d 颜色", required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': '#21790B（默认）', 'class': 'hex-color',
+            'spellcheck': 'false', 'autocomplete': 'off',
+        }))
 
     #Security
-    passApproveMode = forms.ChoiceField(choices=[('password','通过密码接受会话'),('click','通过点击接受会话'),('password-click','两者皆可')],initial='password-click')
+    passApproveMode = forms.ChoiceField(choices=[('password','通过密码接受会话'),('click','通过点击接受会话'),('password-click','同时通过密码和点击接受会话')],initial='password-click')
+    verificationMethod = forms.ChoiceField(choices=[('use-permanent-password','仅使用永久密码'),('use-both-passwords','同时使用两种密码'),('use-temporary-password','使用一次性密码')],initial='use-both-passwords', required=False)
     permanentPassword = forms.CharField(widget=forms.PasswordInput(), required=False)
     #runasadmin = forms.ChoiceField(choices=[('false','No'),('true','Yes')], initial='false')
     denyLan = forms.BooleanField(initial=False, required=False)
@@ -67,7 +102,6 @@ class GenerateForm(forms.Form):
     autoClose = forms.BooleanField(initial=False, required=False)
 
     #Permissions
-    permissionsDorO = forms.ChoiceField(choices=[('default', '默认'),('override', '强制')], initial='default')
     permissionsType = forms.ChoiceField(choices=[('custom', '自定义'),('full', '完全访问'),('view','仅屏幕共享')], initial='custom')
     enableKeyboard =  forms.BooleanField(initial=True, required=False)
     enableClipboard = forms.BooleanField(initial=True, required=False)
@@ -94,7 +128,7 @@ class GenerateForm(forms.Form):
     removeNewVersionNotif = forms.BooleanField(initial=False, required=False)
 
     def clean_iconfile(self):
-        print("checking icon")
+        logger.info("checking icon")
         image = self.cleaned_data['iconfile']
         if image:
             try:
@@ -103,7 +137,7 @@ class GenerateForm(forms.Form):
 
                 # Check if the image is a PNG (optional, but good practice)
                 if img.format != 'PNG':
-                    raise forms.ValidationError("仅允许 PNG 图片。")
+                    raise forms.ValidationError("只允许上传 PNG 图片。")
 
                 # Get image dimensions
                 width, height = img.size
@@ -111,7 +145,7 @@ class GenerateForm(forms.Form):
                 # Check for square dimensions
                 if width != height:
                     raise forms.ValidationError("自定义应用图标必须为正方形。")
-
+                
                 return image
             except OSError:  # Handle cases where the uploaded file is not a valid image
                 raise forms.ValidationError("图标文件无效。")
@@ -122,7 +156,8 @@ class GenerateForm(forms.Form):
         value = self.cleaned_data.get(field, '')
         if value and UNSAFE_NAME_CHARS.search(value):
             raise forms.ValidationError(
-                "包含构建脚本不支持的字符（& \\ | ' \" $ `、换行符）。"
+                "包含构建脚本不支持的字符"
+                "（& \\ | ' \" $ `、换行符）。"
             )
         return value
 
@@ -131,3 +166,30 @@ class GenerateForm(forms.Form):
 
     def clean_compname(self):
         return self._reject_unsafe_name_chars('compname')
+
+    def clean_verificationMethod(self):
+        return self.cleaned_data.get('verificationMethod') or 'use-both-passwords'
+
+    def _clean_hex_color(self, field):
+        """Accept #RRGGBB or RRGGBB; return canonical #RRGGBB or ''."""
+        value = (self.cleaned_data.get(field) or '').strip()
+        if not value:
+            return ''
+        if not HEX_COLOR_RE.match(value):
+            raise forms.ValidationError(
+                "请输入 6 位十六进制颜色值（如 #0071FF），"
+                "或留空以使用 RustDesk 默认颜色。"
+            )
+        return '#' + value.lstrip('#').upper()
+
+    def clean_themeColor(self):
+        return self._clean_hex_color('themeColor')
+
+    def clean_themeSurfaceLight(self):
+        return self._clean_hex_color('themeSurfaceLight')
+
+    def clean_themeSurfaceDark(self):
+        return self._clean_hex_color('themeSurfaceDark')
+
+    def clean_themeMeColor(self):
+        return self._clean_hex_color('themeMeColor')
