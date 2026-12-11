@@ -4,6 +4,8 @@ import re
 from django import forms
 from PIL import Image
 
+from .versions import is_supported_version, latest_release_version, version_choices
+
 logger = logging.getLogger(__name__)
 
 # App/company names are interpolated into single/double-quoted bash sed
@@ -16,12 +18,38 @@ UNSAFE_NAME_CHARS = re.compile(r'[&\\|\'"$`\r\n]')
 # only ever forward a canonical #RRGGBB (blank means "stock RustDesk colour").
 HEX_COLOR_RE = re.compile(r'^#?[0-9A-Fa-f]{6}$')
 
+class VersionChoiceField(forms.ChoiceField):
+    """ChoiceField backed by the official RustDesk releases.
+
+    The choices are refreshed from GitHub, but validation accepts any release
+    tag of 1.5.0 or newer.  That keeps a submission valid when the lookup was
+    stale or unavailable while the page was open.
+    """
+
+    def valid_value(self, value):
+        return is_supported_version(value)
+
 class GenerateForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Choices are fetched (and cached) from the official releases so new
+        # versions show up without a code change. The default is the newest
+        # stable release, never a pre-release or master.
+        version_field = self.fields['version']
+        version_field.choices = version_choices()
+        version_field.initial = latest_release_version()
+
     sh_secret_field = forms.CharField(required=False)
     #Platform
     platform = forms.ChoiceField(choices=[('windows','Windows 64 位'),('windows-x86','Windows 32 位'),('linux','Linux'),('android','Android'),('macos','macOS')], initial='windows')
-    version = forms.ChoiceField(choices=[('master','开发版（nightly）'),('1.5.3','1.5.3'),('1.5.1','1.5.1'),('1.5.0','1.5.0')], initial='1.5.3')
-    help_text="'master' 为开发版本（每夜构建），包含最新功能，但稳定性可能较差"
+    version = VersionChoiceField(
+        choices=[],
+        initial='',
+        help_text=(
+            "版本来自 RustDesk 官方发布记录，预发布版会标注。"
+            "'master' 为开发版本（每夜构建），包含最新功能，但稳定性可能较差。"
+        ),
+    )
     delayFix = forms.BooleanField(initial=True, required=False)
 
     #General
@@ -119,6 +147,17 @@ class GenerateForm(forms.Form):
 
     #Other
     removeWallpaper = forms.BooleanField(initial=True, required=False)
+
+    allowDrmCapture = forms.BooleanField(
+        label="允许 DRM 屏幕捕获（Linux/Wayland）",
+        initial=False,
+        required=False,
+        help_text=(
+            "仅适用于 RustDesk 1.5.4 及以上版本。该选项会在客户端强制设置 "
+            "allow-drm-capture=Y，使 Wayland 会话跳过屏幕共享提示并可捕获登录界面。"
+            "对于不含 DRM 后端的构建无效。"
+        ),
+    )
 
     defaultManual = forms.CharField(widget=forms.Textarea, required=False)
     overrideManual = forms.CharField(widget=forms.Textarea, required=False)

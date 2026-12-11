@@ -655,9 +655,8 @@
                 <label for="{{ form.version.id_for_label }}">RustDesk 版本：</label>
                 {{ form.version }}
                 {% if form.version.help_text %}
-                    <span class="help-text">{{ form.version.help_text }}</span>
+                    <div class="help-text" id="{{ form.version.auto_id }}_helptext">{{ form.version.help_text }}</div>
                 {% endif %}
-                <div class="help-text">{{ form.version.help_text }}</div>
                 <label for="{{ form.delayFix.id_for_label }}">{{ form.delayFix }} 使用第三方 API 时修复连接延迟</label>
             </div>
         </div>
@@ -818,6 +817,8 @@
             <div class="section section--wide" id="advanced-settings">
                 <h2><i class="fas fa-cog"></i> 其他与高级设置</h2>
                     <label for="{{ form.removeWallpaper.id_for_label }}">{{ form.removeWallpaper }} 呼入会话期间移除壁纸</label><br>
+                    <label for="{{ form.allowDrmCapture.id_for_label }}">{{ form.allowDrmCapture }} 允许 DRM 屏幕捕获（Linux/Wayland）</label>
+                    <p class="theme-live-hint" id="{{ form.allowDrmCapture.auto_id }}_helptext">{{ form.allowDrmCapture.help_text }}</p>
                     <p class="theme-live-hint">
                         RustDesk 官方 <code>key=value</code> 配置行。
                         <strong>默认</strong> = 首次运行时的值，若设置未被禁用，用户仍可修改。

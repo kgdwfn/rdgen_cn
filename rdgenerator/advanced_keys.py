@@ -280,6 +280,9 @@ ADVANCED_KEYS = [
     {'group': '显示', 'key': 'touch-mode', 'values': 'Y, N',
      'default': 'N', 'sample': 'Y',
      'hint': '触控模式与鼠标模式。1.4.3 及以上版本会覆盖单对端设置。'},
+    {'group': '显示', 'key': 'allow-drm-capture', 'values': 'Y, N',
+     'default': 'N', 'sample': 'Y', 'min': '1.5.4', 'owned': '其他',
+     'hint': 'Linux/Wayland：使用 DRM/KMS 捕获，无需屏幕共享提示；需要 1.5.4 及以上且含 DRM 后端的构建。'},
 
     # -- Lock-down ---------------------------------------------------------
     {'group': '锁定限制', 'key': 'disable-change-permanent-password', 'values': 'Y, N',
